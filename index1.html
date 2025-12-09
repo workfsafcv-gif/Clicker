@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Starforge Clicker v4.0: Galactic Core</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <style>
+        /* --- STYLES --- */
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;500&display=swap');
+
+        :root {
+            --bg-color: #020205;
+            --text-color: #e0f0ff;
+            --primary-color: #00f3ff;
+            --secondary-color: #ffd700;
+            --panel-bg: rgba(10, 15, 25, 0.9);
+            --panel-border: 1px solid var(--primary-color);
+            --btn-bg: linear-gradient(180deg, #003344, #001122);
+            --btn-hover-bg: var(--primary-color);
+            --btn-hover-color: #000;
+        }
+
+        /* Light Theme Toggles */
+        .light-theme {
+            --bg-color: #ffffff;
+            --text-color: #222222;
+            --primary-color: #0088ff;
+            --secondary-color: #ff5722;
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --panel-border: 1px solid var(--primary-color);
+            --btn-bg: linear-gradient(180deg, #bbddff, #88bbff);
+            --btn-hover-bg: var(--primary-color);
+            --btn-hover-color: #fff;
+        }
+
+        body { 
+            margin: 0; padding: 0; background: var(--bg-color); color: var(--text-color); 
+            font-family: 'Roboto', sans-serif; overflow: hidden; user-select: none; transition: background 0.5s;
+        }
+        #game-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI GRID */
+        #ui-layer { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; 
+            display: grid; grid-template-columns: 320px 1fr 350px; grid-template-rows: 80px 1fr 60px; 
+        }
+
+        /* PANELS */
+        .panel { 
+            background: var(--panel-bg); border: var(--panel-border); backdrop-filter: blur(8px); 
+            pointer-events: auto; display: flex; flex-direction: column; 
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.1); transition: background 0.5s, border-color 0.5s;
+            border-radius: 5px;
+        }
+        .neon-text { 
+            font-family: 'Orbitron', sans-serif; text-shadow: 0 0 8px var(--primary-color); 
+            color: var(--primary-color); transition: color 0.5s, text-shadow 0.5s;
+        }
+        .neon-gold { 
+            color: var(--secondary-color); text-shadow: 0 0 8px var(--secondary-color); font-family: 'Orbitron', sans-serif;
+            transition: color 0.5s, text-shadow 0.5s;
+        }
+
+        /* BUTTONS */
+        .btn { 
+            background: var(--btn-bg); border: 1px solid var(--primary-color); color: var(--text-color); 
+            padding: 12px; cursor: pointer; font-family: 'Orbitron'; transition: 0.2s, background 0.5s, border-color 0.5s, color 0.5s;
+            text-align: center; margin-bottom: 5px; position: relative; overflow: hidden; 
+        }
+        .btn:hover { background: var(--btn-hover-bg); color: var(--btn-hover-color); box-shadow: 0 0 15px var(--primary-color); }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(1); box-shadow: none; }
+        
+        /* LAYOUT ELEMENTS */
+        #top-bar { 
+            grid-column: 1 / -1; background: rgba(0,0,0,0.95); border-bottom: 2px solid var(--primary-color); 
+            display: flex; justify-content: space-between; align-items: center; pointer-events: auto; padding: 0 25px; 
+        }
+        .res-group { display: flex; gap: 30px; font-size: 1.3rem; font-weight: bold; }
+        
+        #left-panel { grid-row: 2; margin: 15px; overflow: hidden; }
+        .scroll-area { overflow-y: auto; flex-grow: 1; padding: 5px; }
+        
+        #right-panel { grid-row: 2; margin: 15px; overflow: hidden; }
+
+        #bottom-bar { 
+            grid-column: 1 / -1; background: rgba(0,0,0,0.95); border-top: 1px solid #333; 
+            display: flex; justify-content: center; pointer-events: auto; 
+        }
+        .tab-btn { background: transparent; border: none; color: #888; padding: 0 30px; font-size: 1.1rem; cursor: pointer; border-right: 1px solid #222; transition: 0.3s; font-family: 'Orbitron'; }
+        .tab-btn:hover, .tab-btn.active { color: var(--primary-color); background: rgba(0, 243, 255, 0.1); text-shadow: 0 0 5px var(--primary-color); }
+
+        /* CONTENT ITEMS */
+        .upgrade-item, .achieve-item, .potion-item { 
+            border: 1px solid rgba(255,255,255,0.1); padding: 10px; margin-bottom: 5px; background: rgba(0,0,0,0.3); 
+            transition: 0.2s; 
+        }
+        .potion-item { border-left: 5px solid var(--secondary-color); }
+
+        /* MODALS */
+        .modal { 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 450px; 
+            background: var(--panel-bg); border: 2px solid var(--primary-color); z-index: 100; padding: 25px; 
+            display: none; pointer-events: auto; box-shadow: 0 0 50px rgba(0, 243, 255, 0.2); 
+        }
+        .modal h2 { margin-top: 0; text-align: center; color: var(--primary-color); font-family: 'Orbitron'; }
+        .input-field { 
+            width: 100%; padding: 10px; background: #000; border: 1px solid #444; color: var(--primary-color); 
+            font-family: 'Orbitron'; margin-bottom: 15px; box-sizing: border-box; font-size: 1.2rem; text-align: center; 
+        }
+
+        /* EVENTS */
+        #event-banner {
+            position: absolute; top: 80px; left: 50%; transform: translateX(-50%); 
+            background: linear-gradient(90deg, #ff0000, #ffaa00); color: white; padding: 10px 20px; 
+            font-family: 'Orbitron'; border-radius: 5px; z-index: 50; display: none;
+            box-shadow: 0 0 20px #ffaa00; font-size: 1.1rem;
+        }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: var(--panel-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--primary-color); }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <div id="game-container"></div>
+
+    <div id="ui-layer">
+        <div id="top-bar">
+            <div class="res-group">
+                <div class="neon-text">QE: <span id="res-qe">0</span></div>
+                <div class="neon-gold" style="font-size: 0.9em; margin-top: 4px;">( +<span id="res-pps">0</span>/sec )</div>
+                <div class="neon-red" style="margin-left: 20px;">DM: <span id="res-dm">0</span></div>
+            </div>
+            <div style="text-align: right;">
+                <div class="neon-text" id="world-name" style="font-size: 1.2rem;">World 1: Mars</div>
+                <div style="font-size: 0.8rem; color: #aaa;">Ship Rank: <span id="ship-rank" style="color:#fff">1</span></div>
+            </div>
+        </div>
+
+        <div id="event-banner">METEOR SHOWER ACTIVE! (+50% Click Power)</div>
+
+        <div id="left-panel" class="panel">
+            <div style="padding: 10px; background: rgba(0,0,0,0.5); text-align: center; font-weight: bold; border-bottom: 1px solid #333;">LABORATORY</div>
+            <div id="tab-upgrades" class="scroll-area"></div>
+            <div id="tab-achievements" class="scroll-area" style="display:none;"></div>
+            <div style="padding: 10px; border-top: 1px solid #333;">
+                <button class="btn" style="width:100%; border-color: #ff3333; color: #ffcccc;" onclick="GameApp.prestige()">
+                    PRESTIGE RESET
+                </button>
+            </div>
+        </div>
+
+        <div id="center-area" style="grid-row: 2; pointer-events: none; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 20px;">
+            <div id="offline-popup" style="background: rgba(0,50,0,0.8); padding: 15px; border: 1px solid #0f0; display:none; text-align: center; pointer-events: auto;">
+                WELCOME BACK COMMANDER<br>
+                Offline Gain: <span id="offline-gain" style="color: #fff; font-weight: bold;">0</span> QE
+            </div>
+            
+            <div style="margin-top: auto; pointer-events: auto;">
+                <button class="btn neon-gold" id="travel-btn" style="font-size: 1.1rem; padding: 15px 40px; display: none;" onclick="GameApp.travel()">
+                   WARP JUMP
+                </button>
+                <div id="travel-req-box" style="text-align: center; background: rgba(0,0,0,0.8); padding: 5px; margin-top: 5px; display:none;">
+                    Fuel Req: <span id="travel-req" style="color: #ff3333">0</span> QE
+                </div>
+            </div>
+        </div>
+
+        <div id="right-panel" class="panel">
+             <div style="padding: 10px; background: rgba(0,0,0,0.5); text-align: center; font-weight: bold; border-bottom: 1px solid #333;">PRODUCTION</div>
+             <div id="tab-generators" class="scroll-area"></div>
+             <div id="tab-potions" class="scroll-area" style="display:none;"></div>
+        </div>
+
+        <div id="bottom-bar">
+            <button class="tab-btn active" data-tab="upgrades" onclick="GameApp.ui.switchTab('upgrades')">Upgrades</button>
+            <button class="tab-btn" data-tab="achievements" onclick="GameApp.ui.switchTab('achievements')">Achievements</button>
+            <button class="tab-btn" data-tab="generators" onclick="GameApp.ui.switchTab('generators')">Construction</button>
+            <button class="tab-btn" data-tab="potions" onclick="GameApp.ui.switchTab('potions')">Potions Shop</button>
+            <button class="tab-btn" data-tab="settings" onclick="GameApp.ui.toggleSettings()">Settings</button>
+        </div>
+    </div>
+
+    <div id="notify-area" style="position: absolute; bottom: 80px; right: 20px; width: 300px; z-index: 100;"></div>
+
+    <div id="settings-modal" class="modal">
+        <h2>SYSTEM SETTINGS</h2>
+        
+        <label>Language</label>
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <button class="btn" style="flex:1" onclick="GameApp.setLang('en')">English</button>
+            <button class="btn" style="flex:1" onclick="GameApp.setLang('ru')">Русский</button>
+        </div>
+        
+        <label>Theme</label>
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <button class="btn" style="flex:1" onclick="GameApp.setTheme('dark')">Dark Theme</button>
+            <button class="btn" style="flex:1" onclick="GameApp.setTheme('light')">Light Theme</button>
+        </div>
+
+        <label style="color: var(--secondary-color);">SAVE MANAGER</label>
+        <button class="btn" style="width: 100%; margin-bottom: 10px;" onclick="GameApp.exportSave()">Export Save</button>
+        <button class="btn" style="width: 100%; margin-bottom: 15px;" onclick="GameApp.importSave()">Import Save</button>
+
+        <label>CHEAT CONSOLE</label>
+        <input type="text" id="cheat-input" class="input-field" placeholder="Enter Code...">
+        <button class="btn" style="width: 100%; border-color: var(--secondary-color);" onclick="GameApp.applyCheat()">EXECUTE COMMAND</button>
+
+        <div style="margin-top: 20px; text-align: center;">
+            <button class="btn" onclick="GameApp.ui.toggleSettings()">CLOSE</button>
+            <button class="btn" onclick="GameApp.hardReset()" style="margin-top: 10px; border-color: red; font-size: 0.7em;">HARD RESET SAVE</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- 1. LOCALIZATION --- */
+        const TEXT = {
+            en: {
+                upgrades: "UPGRADES", achievements: "ACHIEVEMENTS", prestige: "PRESTIGE",
+                warp: "WARP JUMP", req: "Req: ", cost: "Cost: ", bought: "Bought",
+                msg_warp: "Warp to next sector? Costs all current QE.",
+                msg_prestige: "Reset for Dark Matter? (+% Bonus)",
+                ach_unlock: "ACHIEVEMENT UNLOCKED!", bonus_desc: "Production Bonus: +",
+                cheat_success: "CHEAT ACTIVATED: BALANCE UPDATED", cheat_fail: "INVALID ACCESS CODE",
+                potion_shop: "POTIONS SHOP",
+                event_meteor: "METEOR SHOWER! Click x1.5 for 20s.",
+                event_anomaly: "ANOMALY! Global x5 production for 20s.",
+                event_pirate: "PIRATE ATTACK! (-50% production for 10s)",
+                export_msg: "Save exported to clipboard.", import_prompt: "Paste save string here:",
+                // UPGRADES
+                upg_click1_name: 'Hydraulic Press', upg_click1_desc: 'Click x2',
+                upg_gen1_name: 'Drone AI', upg_gen1_desc: 'Drones x2 efficiency',
+                upg_glob1_name: 'Superconductors', upg_glob1_desc: 'Global +20%',
+                upg_crit1_name: 'Luck Protocol', upg_crit1_desc: 'Crit Chance +5%',
+                upg_comb1_name: 'Combo Buffer', upg_comb1_desc: 'Enables Combo Clicks.',
+                upg_click2_name: 'Massive Click', upg_click2_desc: 'Click x5',
+                // POTIONS
+                pot_click_name: 'Click Elixir', pot_click_desc: 'Click x10 for 30s', pot_click_cost: 1e5,
+                pot_prod_name: 'Prod Serum', pot_prod_desc: 'Global x5 for 30s', pot_prod_cost: 5e6,
+            },
+            ru: {
+                upgrades: "УЛУЧШЕНИЯ", achievements: "ДОСТИЖЕНИЯ", prestige: "ПРЕСТИЖ",
+                warp: "ГИПЕРПРЫЖОК", req: "Треб: ", cost: "Цена: ", bought: "Куплено",
+                msg_warp: "Прыгнуть в следующий сектор? Сжигает всю QE.",
+                msg_prestige: "Сброс ради Темной Материи? (+% Бонус)",
+                ach_unlock: "ДОСТИЖЕНИЕ РАЗБЛОКИРОВАНО!", bonus_desc: "Бонус добычи: +",
+                cheat_success: "ЧИТ АКТИВИРОВАН: БАЛАНС ОБНОВЛЕН", cheat_fail: "НЕВЕРНЫЙ КОД ДОСТУПА",
+                potion_shop: "МАГАЗИН ЗЕЛЬЕВ",
+                event_meteor: "МЕТЕОРИТНЫЙ ДОЖДЬ! Клик x1.5 на 20с.",
+                event_anomaly: "АНОМАЛИЯ! Глобальная добыча x5 на 20с.",
+                event_pirate: "НАПАДЕНИЕ ПИРАТОВ! (-50% добыча на 10с)",
+                export_msg: "Сохранение скопировано в буфер.", import_prompt: "Вставьте строку сохранения здесь:",
+                 // UPGRADES
+                upg_click1_name: 'Гидравлический Пресс', upg_click1_desc: 'Клик x2',
+                upg_gen1_name: 'ИИ Дронов', upg_gen1_desc: 'Дроны эффективнее x2',
+                upg_glob1_name: 'Сверхпроводники', upg_glob1_desc: 'Глобальный +20%',
+                upg_crit1_name: 'Протокол Удачи', upg_crit1_desc: 'Шанс Крита +5%',
+                upg_comb1_name: 'Буфер Комбо', upg_comb1_desc: 'Включает Комбо-клики.',
+                upg_click2_name: 'Массивный Клик', upg_click2_desc: 'Клик x5',
+                // POTIONS
+                pot_click_name: 'Эликсир Клика', pot_click_desc: 'Клик x10 на 30с', pot_click_cost: 1e5,
+                pot_prod_name: 'Сыворотка Добычи', pot_prod_desc: 'Глобальный x5 на 30с', pot_prod_cost: 5e6,
+            }
+        };
+
+        /* --- 2. DATA --- */
+        const WORLDS = [
+            { name: "Mars", color: 0xff3300, req: 0, mult: 1 },
+            { name: "Earth", color: 0x0088ff, req: 1e7, mult: 2.5 },
+            { name: "Dark Planet", color: 0x220033, req: 5e11, mult: 8 },
+            { name: "Jupiter", color: 0xffaa00, req: 2e15, mult: 25 },
+            { name: "Sun", color: 0xffffdd, req: 1e20, mult: 100 }
+        ];
+
+        const GENERATORS = [
+            { id: 'd1', name: 'Mining Drone', cost: 15, prod: 0.5 },
+            { id: 'd2', name: 'Plasma Drill', cost: 100, prod: 4 },
+            { id: 'd3', name: 'Quantum Relay', cost: 1100, prod: 32 },
+            { id: 'd4', name: 'Fusion Core', cost: 12000, prod: 200 },
+            { id: 'd5', name: 'Dyson Swarm', cost: 150000, prod: 1500 },
+            { id: 'd6', name: 'Reality Siphon', cost: 2e6, prod: 10000 }
+        ];
+
+        // Expanded UPGRADES_DATA
+        const UPGRADES = [
+            { id: 'click_1', name: 'Hydraulic Press', desc: 'Click x2', cost: 50, type: 'click', val: 2, mult_type: 'click' },
+            { id: 'auto_1', name: 'Drone AI', desc: 'Drones x2 efficiency', cost: 250, type: 'gen', target: 'd1', val: 2, mult_type: 'gen' },
+            { id: 'glob_1', name: 'Superconductors', desc: 'Global +20%', cost: 2000, type: 'global', val: 1.2, mult_type: 'global' },
+            { id: 'crit_1', name: 'Luck Protocol', desc: 'Crit Chance +5%', cost: 15000, type: 'crit', val: 0.05, mult_type: 'stat' },
+            { id: 'comb_1', name: 'Combo Buffer', desc: 'Enables Combo Clicks.', cost: 50000, type: 'combo', val: 1, mult_type: 'stat' },
+            // New tiers - Repeatable Upgrades (Cost scales up massively, but they don't disappear)
+            { id: 'click_2', name: 'Massive Click', desc: 'Click x5', cost: 1e6, type: 'click', val: 5, mult_type: 'click', repeatable: true },
+            { id: 'glob_2', name: 'Advanced Flux', desc: 'Global x2', cost: 5e7, type: 'global', val: 2, mult_type: 'global', repeatable: true },
+            { id: 'auto_2', name: 'Universal AI', desc: 'All Gens x1.5', cost: 1e9, type: 'global_gen', val: 1.5, mult_type: 'gen', repeatable: true },
+        ];
+        
+        const POTIONS = [
+            { id: 'p_click', name: 'Click Elixir', duration: 30, mult: 10, type: 'click', cost: 1e5 },
+            { id: 'p_prod', name: 'Prod Serum', duration: 30, mult: 5, type: 'global', cost: 5e6 },
+        ];
+
+        const ACHIEVEMENTS = [
+            { id: 'a1', name: 'Novice Miner', req: (g) => g.stats.lifeQE >= 1000, bonus: 0.1 },
+            { id: 'a2', name: 'Millionaire', req: (g) => g.stats.lifeQE >= 1e6, bonus: 0.2 },
+            { id: 'a3', name: 'Industrialist', req: (g) => g.gens['d1'] >= 50, bonus: 0.15 },
+            { id: 'a4', name: 'Warp Traveler', req: (g) => g.prog.world > 0, bonus: 0.5 },
+            { id: 'a5', name: 'Cheat User', req: (g) => g.stats.cheated, bonus: 0.01 }
+        ];
+
+        /* --- Formatting Function --- */
+        function fmt(n) {
+            if (n === Infinity) return "INF";
+            if (n < 1000) return Math.floor(n).toLocaleString('en-US');
+            const s = ["", "k", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
+            const i = Math.floor(Math.log10(n) / 3);
+            return (n / Math.pow(1000, i)).toFixed(2) + (s[i] || "?");
+        }
+
+        /* --- 3. GAME LOGIC --- */
+        class Game {
+            constructor() {
+                this.res = { qe: 0, dm: 0 };
+                this.gens = {};
+                this.upg = {};
+                this.ach = {};
+                this.prog = { world: 0, ship: 1 };
+                this.stats = { lifeQE: 0, lastSave: Date.now(), cheated: false, theme: 'dark' };
+                this.boosts = { click: 1, global: 1, critChance: 0, comboEnabled: false, genMults: {} };
+                this.tempBoosts = { click: 1, global: 1 }; // From potions/events
+                this.combo = { count: 0, timer: 0 }; // 0.5s combo window
+                this.event = { active: false, type: null, timer: 0, baseProd: 1 };
+                
+                GENERATORS.forEach(g => this.gens[g.id] = 0);
+                this.upg.repeatable = {};
+                
+                this.lang = 'en'; // Default to EN for safety
+            }
+
+            // Applies permanent upgrades (recalculates all base boosts)
+            recalcBoosts() {
+                this.boosts = { click: 1, global: 1, critChance: 0.05, comboEnabled: false, genMults: {} };
+                
+                // Initialize repeatable tracking
+                UPGRADES.filter(u => u.repeatable).forEach(u => this.upg.repeatable[u.id] = this.upg.repeatable[u.id] || 0);
+
+                // Apply one-time upgrades
+                UPGRADES.filter(u => !u.repeatable).forEach(u => {
+                    if (this.upg[u.id]) {
+                        if (u.type === 'click') this.boosts.click *= u.val;
+                        if (u.type === 'global') this.boosts.global *= u.val;
+                        if (u.type === 'crit') this.boosts.critChance += u.val;
+                        if (u.type === 'combo') this.boosts.comboEnabled = true;
+                        if (u.type === 'gen' && u.target) this.boosts.genMults[u.target] = u.val;
+                    }
+                });
+
+                // Apply repeatable upgrades
+                Object.entries(this.upg.repeatable).forEach(([id, count]) => {
+                    const u = UPGRADES.find(upg => upg.id === id);
+                    if (u && count > 0) {
+                        if (u.type === 'click') this.boosts.click *= (u.val * count);
+                        if (u.type === 'global') this.boosts.global *= Math.pow(u.val, count); // Exponential scaling for global
+                        if (u.type === 'global_gen') {
+                             GENERATORS.forEach(g => this.boosts.genMults[g.id] = (this.boosts.genMults[g.id] || 1) * Math.pow(u.val, count));
+                        }
+                    }
+                });
+            }
+
+            // Calculates current permanent global multiplier
+            getGlobalMult() {
+                 let gm = this.boosts.global;
+                 // Achievements
+                 Object.keys(this.ach).forEach(id => gm += ACHIEVEMENTS.find(a=>a.id==id).bonus);
+
+                 // World & Ship
+                 gm *= WORLDS[this.prog.world].mult;
+                 gm *= (1 + (this.prog.ship * 0.5));
+                 
+                 // Dark Matter
+                 gm *= (1 + (this.res.dm * 0.1));
+
+                 return gm;
+            }
+
+            getProd() {
+                let p = 0;
+                GENERATORS.forEach(g => {
+                    let mult = this.boosts.genMults[g.id] || 1;
+                    p += (this.gens[g.id] * g.prod * mult);
+                });
+
+                return p * this.getGlobalMult() * this.tempBoosts.global * this.event.baseProd;
+            }
+
+            getClickPower() {
+                let cp = this.boosts.click;
+                
+                // Base QE & DM bonuses
+                cp += (this.res.dm * 0.5);
+
+                return cp * WORLDS[this.prog.world].mult * this.tempBoosts.click;
+            }
+
+            getGenCost(id) {
+                const g = GENERATORS.find(x => x.id == id);
+                let count = this.gens[id];
+                
+                // For repeatable upgrades, use the special repeatable count
+                if (UPGRADES.find(u => u.id === id && u.repeatable)) {
+                    count = this.upg.repeatable[id] || 0;
+                }
+                
+                // Cost scales based on quantity and world progress
+                let cost = g.cost * Math.pow(1.15, count);
+                return Math.floor(cost * (1 + this.prog.world * 0.1));
+            }
+            
+            getUpgCost(id) {
+                const u = UPGRADES.find(x => x.id == id);
+                let cost = u.cost;
+                if(u.repeatable) {
+                    const count = this.upg.repeatable[id] || 0;
+                    cost = u.cost * Math.pow(5, count); // Very steep repeatable scaling
+                }
+                return Math.floor(cost);
+            }
+
+            tick(dt) {
+                // Production gain
+                const prod = this.getProd();
+                if(prod > 0) this.addQE(prod * (dt/1000));
+
+                // Combo Timer Update
+                if (this.combo.timer > 0) this.combo.timer -= dt;
+                if (this.combo.timer <= 0) this.combo.count = 0;
+                
+                // Boost Timer Update
+                Object.keys(this.tempBoosts).forEach(key => {
+                    const boost = this.tempBoosts[key];
+                    if (boost.timer > 0) boost.timer -= dt;
+                    if (boost.timer <= 0) this.tempBoosts[key] = 1; // Reset to 1
+                });
+
+                // Event Timer Update
+                if (this.event.active) {
+                    this.event.timer -= dt;
+                    if (this.event.timer <= 0) {
+                        this.event.active = false;
+                        this.event.baseProd = 1;
+                        document.getElementById('event-banner').style.display = 'none';
+                    }
+                } else if (Math.random() < 0.005) { // 0.5% chance per tick to trigger an event
+                    this.triggerEvent();
+                }
+
+                this.checkAchievements();
+            }
+
+            addQE(n) {
+                this.res.qe += n;
+                this.stats.lifeQE += n;
+            }
+
+            click(pointer) {
+                let val = this.getClickPower();
+                let mult = 1;
+                
+                // 1. Critical Click
+                const critRoll = Math.random();
+                if(critRoll < this.boosts.critChance) {
+                    mult *= (5 + Math.random() * 5); // x5 to x10 Crit
+                    GameApp.scene.floatText(val * mult, true, pointer.x, pointer.y);
+                }
+                
+                // 2. Combo Click
+                if(this.boosts.comboEnabled) {
+                    if (this.combo.timer > 0) {
+                        this.combo.count++;
+                        if (this.combo.count < 10) mult *= (1 + this.combo.count * 0.1); // Max x2 Combo
+                    } else {
+                        this.combo.count = 1;
+                    }
+                    this.combo.timer = 500; // Reset 0.5s timer
+                }
+
+                this.addQE(val * mult);
+                return { val: val * mult, isCrit: critRoll < this.boosts.critChance, isCombo: this.combo.count > 1 };
+            }
+            
+            // Temporary boost application (Potions)
+            applyTempBoost(type, multiplier, durationMs) {
+                this.tempBoosts[type] = multiplier;
+                this.tempBoosts[`${type}_timer`] = durationMs;
+            }
+            
+            triggerEvent() {
+                const events = ['meteor', 'anomaly', 'pirate'];
+                const eventType = events[Math.floor(Math.random() * events.length)];
+                
+                this.event.active = true;
+                
+                let bannerEl = document.getElementById('event-banner');
+                bannerEl.style.display = 'block';
+
+                if (eventType === 'meteor') {
+                    this.event.baseProd = 1.5;
+                    this.event.timer = 20000;
+                } else if (eventType === 'anomaly') {
+                    this.event.baseProd = 5;
+                    this.event.timer = 20000;
+                } else if (eventType === 'pirate') {
+                    this.event.baseProd = 0.5;
+                    this.event.timer = 10000;
+                }
+                bannerEl.innerText = TEXT[this.lang][`event_${eventType}`];
+            }
+
+            checkAchievements() {
+                ACHIEVEMENTS.forEach(a => {
+                    if(!this.ach[a.id] && a.req(this)) {
+                        this.ach[a.id] = true;
+                        GameApp.ui.notify(TEXT[this.lang].ach_unlock + " " + a.name, 'gold');
+                        GameApp.ui.renderAch();
+                    }
+                });
+            }
+        }
+
+        /* --- 4. APP CONTROLLER --- */
+        const GameApp = {
+            g: new Game(), ui: null, scene: null,
+            
+            init() {
+                this.ui = UI;
+                this.load();
+                this.g.recalcBoosts(); // Important: Recalc boosts after load
+                
+                const cfg = {
+                    type: Phaser.AUTO, parent: 'game-container',
+                    width: window.innerWidth, height: window.innerHeight,
+                    transparent: true, scene: [MainScene],
+                    scale: { mode: Phaser.Scale.RESIZE }
+                };
+                new Phaser.Game(cfg);
+
+                setInterval(() => this.g.tick(100), 100);
+                setInterval(() => this.ui.update(), 500);
+                setInterval(() => this.save(), 30000); // AutoSave
+            },
+
+            save() {
+                this.g.stats.lastSave = Date.now();
+                localStorage.setItem('SF_SAVE_V4', JSON.stringify(this.g));
+            },
+
+            load() {
+                const d = JSON.parse(localStorage.getItem('SF_SAVE_V4'));
+                if(d) {
+                    // Load state structure and ensure all fields are initialized
+                    Object.assign(this.g, d);
+
+                    // Offline Calc (Moved logic into load)
+                    const now = Date.now();
+                    const diff = now - (this.g.stats.lastSave || now);
+                    if(diff > 5000) {
+                        const sec = diff / 1000;
+                        // Temp boost must be reset before offline production is calculated
+                        this.g.tempBoosts = { click: 1, global: 1 };
+                        this.g.event.baseProd = 1; // Events don't run offline
+
+                        const gain = this.g.getProd() * sec;
+                        if(gain > 0) {
+                            this.g.addQE(gain);
+                            UI.showOffline(gain);
+                        }
+                    }
+                }
+                
+                // Initialize UI based on loaded language and theme
+                this.setLang(this.g.lang);
+                this.setTheme(this.g.stats.theme);
+                this.ui.init();
+            },
+            
+            hardReset() {
+                if(confirm("Are you sure you want to HARD RESET ALL PROGRESS?")) {
+                    localStorage.removeItem('SF_SAVE_V4');
+                    location.reload();
+                }
+            },
+
+            buyGen(id) {
+                const cost = this.g.getGenCost(id);
+                if(this.g.res.qe >= cost) {
+                    this.g.res.qe -= cost;
+                    this.g.gens[id]++;
+                    this.ui.renderGens();
+                }
+            },
+
+            buyUpg(id) {
+                const u = UPGRADES.find(x => x.id == id);
+                const cost = this.g.getUpgCost(id);
+
+                if(this.g.res.qe >= cost) {
+                    this.g.res.qe -= cost;
+                    
+                    if(u.repeatable) {
+                        this.g.upg.repeatable[id] = (this.g.upg.repeatable[id] || 0) + 1;
+                    } else {
+                        this.g.upg[id] = true;
+                    }
+
+                    this.g.recalcBoosts(); // Reapply all boosts
+                    this.ui.renderUpg();
+                    this.ui.renderGens(); // May affect generator UI
+                    return true;
+                }
+                return false;
+            },
+
+            buyPotion(id) {
+                const p = POTIONS.find(x => x.id == id);
+                if(this.g.res.qe >= p.cost) {
+                    this.g.res.qe -= p.cost;
+                    this.g.applyTempBoost(p.type, p.mult, p.duration * 1000);
+                    this.ui.notify(`Applied ${p.name}!`, 'green');
+                    this.ui.renderPotions();
+                }
+            },
+
+            travel() {
+                const nextW = WORLDS[this.g.prog.world + 1];
+                if(!nextW) return;
+                
+                if(this.g.res.qe >= nextW.req) {
+                    if(confirm(TEXT[this.g.lang].msg_warp)) {
+                        this.g.res.qe = 0;
+                        this.g.prog.world++;
+                        this.g.prog.ship++;
+                        this.g.stats.cheated = false; // Reset cheat status upon travel
+                        this.save();
+                        location.reload(); 
+                    }
+                }
+            },
+
+            prestige() {
+                if(confirm(TEXT[this.g.lang].msg_prestige)) {
+                    const pending = Math.floor(Math.log10(this.g.stats.lifeQE / 1e5)) - this.g.res.dm;
+                    if(pending > 0) this.g.res.dm += pending;
+                    
+                    // Soft Reset
+                    this.g.res.qe = 0;
+                    this.g.gens = {}; GENERATORS.forEach(g=>this.g.gens[g.id]=0);
+                    this.g.upg = { repeatable: {} };
+                    this.g.prog.world = 0; // Back to Mars
+                    this.g.tempBoosts = { click: 1, global: 1 };
+                    this.g.recalcBoosts();
+                    
+                    this.save();
+                    location.reload();
+                }
+            },
+            
+            exportSave() {
+                const saveString = btoa(JSON.stringify(this.g));
+                navigator.clipboard.writeText(saveString);
+                this.ui.notify(TEXT[this.g.lang].export_msg, 'white');
+            },
+
+            importSave() {
+                const T = TEXT[this.g.lang];
+                const input = prompt(T.import_prompt);
+                if (input) {
+                    try {
+                        const decoded = JSON.parse(atob(input));
+                        if (decoded.prog && decoded.res) {
+                            localStorage.setItem('SF_SAVE_V4', input);
+                            location.reload();
+                        } else {
+                             this.ui.notify("Invalid save file structure.", 'red');
+                        }
+                    } catch (e) {
+                         this.ui.notify("Error importing save.", 'red');
+                    }
+                }
+            },
+
+            applyCheat() {
+                const code = document.getElementById('cheat-input').value.trim();
+                const t = TEXT[this.g.lang];
+                
+                if(code === '2025') {
+                    this.g.res.qe += 1e50;
+                    this.g.res.dm += 1000;
+                    this.g.stats.cheated = true;
+                    this.ui.notify(t.cheat_success, 'red');
+                } else {
+                    this.ui.notify(t.cheat_fail, 'red');
+                }
+            },
+
+            setLang(l) {
+                this.g.lang = l;
+                this.ui.init();
+            },
+            
+            setTheme(t) {
+                this.g.stats.theme = t;
+                document.body.className = t === 'dark' ? 'dark-theme' : 'light-theme';
+            }
+        };
+
+        /* --- 5. UI MANAGER --- */
+        const UI = {
+            init() {
+                this.renderGens();
+                this.renderUpg();
+                this.renderAch();
+                this.renderPotions();
+                
+                // Static Texts
+                const wData = WORLDS[GameApp.g.prog.world];
+                document.getElementById('world-name').innerText = wData.name;
+                document.getElementById('ship-rank').innerText = GameApp.g.prog.ship;
+                
+                this.update(); // Initial resource display
+            },
+
+            update() {
+                // Resources
+                document.getElementById('res-qe').innerText = fmt(GameApp.g.res.qe);
+                document.getElementById('res-dm').innerText = fmt(GameApp.g.res.dm);
+                document.getElementById('res-pps').innerText = fmt(GameApp.g.getProd());
+
+                // Travel logic
+                const nextW = WORLDS[GameApp.g.prog.world + 1];
+                const tBtn = document.getElementById('travel-btn');
+                const tBox = document.getElementById('travel-req-box');
+                
+                if(nextW) {
+                    tBtn.style.display = 'block';
+                    tBox.style.display = 'block';
+                    document.getElementById('travel-req').innerText = fmt(nextW.req);
+                    tBtn.disabled = GameApp.g.res.qe < nextW.req;
+                    tBtn.innerText = TEXT[GameApp.g.lang].warp;
+                } else {
+                    tBtn.style.display = 'block';
+                    tBtn.innerText = "UNIVERSE CONQUERED";
+                    tBtn.disabled = true;
+                    tBox.style.display = 'none';
+                }
+
+                // Generator Costs & State
+                GENERATORS.forEach(g => {
+                    const cost = GameApp.g.getGenCost(g.id);
+                    const el = document.getElementById(`cost-g-${g.id}`);
+                    const btn = document.getElementById(`gen-btn-${g.id}`);
+                    if(el) el.innerText = fmt(cost);
+                    if(btn) btn.disabled = GameApp.g.res.qe < cost;
+                });
+                
+                // Upgrade Costs & State
+                UPGRADES.forEach(u => {
+                    const cost = GameApp.g.getUpgCost(u.id);
+                    const el = document.getElementById(`cost-u-${u.id}`);
+                    const btn = document.getElementById(`upg-btn-${u.id}`);
+                    
+                    if(el) el.innerText = fmt(cost);
+                    if(btn) btn.disabled = GameApp.g.res.qe < cost;
+                });
+                
+                // Potion availability
+                POTIONS.forEach(p => {
+                    const btn = document.getElementById(`pot-btn-${p.id}`);
+                    if(btn) btn.disabled = GameApp.g.res.qe < p.cost;
+                });
+            },
+
+            renderGens() {
+                const list = document.getElementById('tab-generators');
+                list.innerHTML = '';
+                const T = TEXT[GameApp.g.lang];
+                GENERATORS.forEach(g => {
+                    const d = document.createElement('div');
+                    d.className = 'gen-item btn';
+                    d.id = `gen-btn-${g.id}`;
+                    d.onclick = () => GameApp.buyGen(g.id);
+                    d.innerHTML = `
+                        <div style="text-align:left;">
+                            <div style="font-weight:bold; color:var(--text-color)">${g.name} <span style="color:var(--primary-color); font-size:1.2em; float:right;">x${GameApp.g.gens[g.id]}</span></div>
+                            <div style="font-size:0.8em; color:#aaa;">${T.cost} <span id="cost-g-${g.id}">0</span> QE</div>
+                        </div>
+                    `;
+                    list.appendChild(d);
+                });
+            },
+
+            renderUpg() {
+                const list = document.getElementById('tab-upgrades');
+                list.innerHTML = '';
+                const T = TEXT[GameApp.g.lang];
+                UPGRADES.forEach(u => {
+                    const isBought = GameApp.g.upg[u.id];
+                    const count = u.repeatable ? (GameApp.g.upg.repeatable[u.id] || 0) : (isBought ? 1 : 0);
+                    
+                    if (!isBought || u.repeatable) { // Only render if not bought OR if repeatable
+                        const cost = GameApp.g.getUpgCost(u.id);
+                        
+                        const d = document.createElement('div');
+                        d.className = 'upgrade-item btn';
+                        d.id = `upg-btn-${u.id}`;
+                        d.onclick = () => GameApp.buyUpg(u.id);
+                        d.innerHTML = `
+                            <div style="color:var(--primary-color); font-weight:bold">${u.name} ${count > 0 ? `(Rank ${count})` : ''}</div>
+                            <div style="font-size:0.8em">${T[`upg_${u.id}_desc`]}</div>
+                            <div style="font-size:0.8em; color:var(--secondary-color)">${T.cost} <span id="cost-u-${u.id}">${fmt(cost)}</span> QE</div>
+                        `;
+                        list.appendChild(d);
+                    }
+                });
+            },
+            
+            renderPotions() {
+                const list = document.getElementById('tab-potions');
+                list.innerHTML = '';
+                const T = TEXT[GameApp.g.lang];
+                POTIONS.forEach(p => {
+                    const d = document.createElement('div');
+                    d.className = 'potion-item btn';
+                    d.id = `pot-btn-${p.id}`;
+                    d.onclick = () => GameApp.buyPotion(p.id);
+                    d.innerHTML = `
+                        <div style="color:var(--secondary-color); font-weight:bold">${T[`pot_${p.id}_name`]} (${p.duration}s)</div>
+                        <div style="font-size:0.8em">${T[`pot_${p.id}_desc`]}</div>
+                        <div style="font-size:0.8em; color:var(--primary-color)">${T.cost} ${fmt(p.cost)} QE</div>
+                    `;
+                    list.appendChild(d);
+                });
+            },
+
+            renderAch() {
+                const list = document.getElementById('tab-achievements');
+                list.innerHTML = '';
+                const T = TEXT[GameApp.g.lang];
+                ACHIEVEMENTS.forEach(a => {
+                    const unlocked = GameApp.g.ach[a.id];
+                    const d = document.createElement('div');
+                    d.className = `achieve-item ${unlocked ? 'unlocked' : 'locked'}`;
+                    d.innerHTML = `
+                        <div style="font-weight:bold; color: ${unlocked ? 'var(--secondary-color)' : '#888'}">${a.name}</div>
+                        <div style="font-size:0.8em; color:#aaa">${T.bonus_desc} ${Math.round(a.bonus*100)}%</div>
+                    `;
+                    list.appendChild(d);
+                });
+            },
+
+            switchTab(tab) {
+                // Update UI visibility
+                document.getElementById('tab-upgrades').style.display = tab === 'upgrades' ? 'block' : 'none';
+                document.getElementById('tab-achievements').style.display = tab === 'achievements' ? 'block' : 'none';
+                document.getElementById('tab-generators').style.display = tab === 'generators' ? 'block' : 'none';
+                document.getElementById('tab-potions').style.display = tab === 'potions' ? 'block' : 'none';
+                
+                // Update active button state
+                document.querySelectorAll('#bottom-bar .tab-btn').forEach(b => {
+                    b.classList.remove('active');
+                    if (b.getAttribute('data-tab') === tab) {
+                        b.classList.add('active');
+                    }
+                });
+                
+                // Set right panel content
+                const rightPanel = document.getElementById('right-panel');
+                const leftPanel = document.getElementById('left-panel');
+
+                if (['generators', 'potions'].includes(tab)) {
+                    // Hide left content, show right content
+                    document.getElementById('tab-upgrades').style.display = 'none';
+                    document.getElementById('tab-achievements').style.display = 'none';
+                    leftPanel.querySelector('div:first-child').style.display = 'none';
+
+                    document.getElementById('tab-generators').style.display = tab === 'generators' ? 'block' : 'none';
+                    document.getElementById('tab-potions').style.display = tab === 'potions' ? 'block' : 'none';
+                    rightPanel.querySelector('div:first-child').innerText = tab === 'generators' ? 'CONSTRUCTION' : TEXT[GameApp.g.lang].potion_shop.toUpperCase();
+                } else if (['upgrades', 'achievements'].includes(tab)) {
+                     // Hide right content, show left content
+                    document.getElementById('tab-generators').style.display = 'none';
+                    document.getElementById('tab-potions').style.display = 'none';
+                    rightPanel.querySelector('div:first-child').innerText = 'PRODUCTION';
+                    
+                    document.getElementById('tab-upgrades').style.display = tab === 'upgrades' ? 'block' : 'none';
+                    document.getElementById('tab-achievements').style.display = tab === 'achievements' ? 'block' : 'none';
+                    leftPanel.querySelector('div:first-child').style.display = 'block';
+                    leftPanel.querySelector('div:first-child').innerText = 'LABORATORY';
+                }
+            },
+
+            toggleSettings() {
+                const m = document.getElementById('settings-modal');
+                m.style.display = m.style.display === 'block' ? 'none' : 'block';
+            },
+
+            notify(msg, color='white') {
+                const area = document.getElementById('notify-area');
+                const n = document.createElement('div');
+                n.className = 'notification';
+                n.style.background = color === 'gold' ? 'rgba(255,215,0,0.9)' : (color === 'red' ? 'rgba(150,0,0,0.9)' : 'rgba(0,0,0,0.8)');
+                n.style.border = `1px solid ${color}`;
+                n.style.color = color === 'red' ? 'white' : 'var(--text-color)';
+                n.innerText = msg;
+                area.appendChild(n);
+                setTimeout(() => n.remove(), 4000);
+            },
+
+            showOffline(amount) {
+                const el = document.getElementById('offline-popup');
+                document.getElementById('offline-gain').innerText = fmt(amount);
+                el.style.display = 'block';
+                setTimeout(() => el.style.display = 'none', 5000);
+            }
+        };
+
+        /* --- 6. PHASER VISUALS --- */
+        class MainScene extends Phaser.Scene {
+            constructor() { super('MainScene'); }
+
+            create() {
+                GameApp.scene = this; // Set scene reference
+                this.createBackground();
+                this.createPlanet();
+            }
+
+            createBackground() {
+                for(let i=0; i<300; i++) {
+                    const x = Math.random() * this.scale.width;
+                    const y = Math.random() * this.scale.height;
+                    this.add.rectangle(x, y, Math.random()*2, Math.random()*2, 0xffffff).setAlpha(Math.random());
+                }
+            }
+
+            createPlanet() {
+                // Cleanup previous planet
+                if(this.cont) this.cont.destroy();
+
+                const wData = WORLDS[GameApp.g.prog.world];
+                
+                this.planet = this.add.graphics();
+                // Base
+                this.planet.fillStyle(wData.color, 1);
+                this.planet.fillCircle(0, 0, 100);
+                // Shadow
+                this.planet.fillStyle(0x000000, 0.3);
+                this.planet.fillCircle(20, 20, 90);
+                
+                this.cont = this.add.container(this.scale.width/2, this.scale.height/2);
+                this.cont.add(this.planet);
+                
+                const hit = this.add.circle(0, 0, 100, 0x000000, 0).setInteractive({useHandCursor:true});
+                this.cont.add(hit);
+
+                hit.on('pointerdown', (p) => {
+                    const res = GameApp.g.click(p);
+                    this.pulse();
+                    if (!res.isCrit) this.floatText(res.val, res.isCrit, p.x, p.y);
+                });
+
+                this.tweens.add({ targets: this.cont, angle: 360, duration: 60000, repeat: -1 });
+            }
+
+            pulse() {
+                this.tweens.add({ targets: this.cont, scale: 0.95, duration: 50, yoyo: true });
+                // Click particles
+                for(let i=0; i<5; i++) {
+                    const p = this.add.circle(this.cont.x, this.cont.y, 3, 0x00f3ff, 1);
+                    this.tweens.add({
+                        targets: p,
+                        x: p.x + (Math.random() - 0.5) * 100,
+                        y: p.y + (Math.random() - 0.5) * 100,
+                        alpha: 0,
+                        duration: 300,
+                        onComplete: () => p.destroy()
+                    });
+                }
+            }
+
+            floatText(val, isCrit, x, y) {
+                const style = {
+                    fontFamily: 'Orbitron',
+                    fontSize: isCrit ? '32px' : '20px',
+                    color: isCrit ? '#ff3333' : '#fff',
+                    stroke: '#000',
+                    strokeThickness: 3
+                };
+                
+                const t = this.add.text(x, y-50, (isCrit?"CRIT! +":"+") + fmt(val), style).setOrigin(0.5);
+                this.tweens.add({
+                    targets: t, y: y - 150, alpha: 0, duration: 1000,
+                    onComplete: () => t.destroy()
+                });
+            }
+        }
+
+        window.onload = () => GameApp.init();
+    </script>
+</body>
+</html>
